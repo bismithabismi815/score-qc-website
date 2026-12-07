@@ -309,6 +309,7 @@ h2 { font-size:clamp(26px,3vw,38px); line-height:1.12; font-weight:700; }
 .rg-done h2 { margin-bottom:12px; }
 .rg-done p { color:var(--text); line-height:1.8; }
 .rg-done a { color:var(--green-d); font-weight:600; }
+.rg-done .btn { color:#fff; margin-top:22px; }
 @media (max-width:900px) {
   .rg-main { padding-top:44px; }
   .rg-done { padding:30px 22px; }

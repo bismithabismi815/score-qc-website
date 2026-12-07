@@ -7,12 +7,14 @@
     "directory": "./",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    // only the registration API and staff page run the Worker; every other path is a static file
+    // only the form APIs and staff page run the Worker; every other path is a static file
     "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
   // candidate registrations (staff view them at /admin/; secret ADMIN_PASSWORD set in the dashboard)
   "d1_databases": [
     { "binding": "DB", "database_name": "scoreqc-registrations", "database_id": "ec373345-695f-4821-9d81-85136fc2ab8b" }
   ],
+  // email alerts for registrations and enquiries; also needs the secret RESEND_API_KEY (see _worker/index.js)
+  "vars": { "NOTIFY_TO": "info@scoreqc.com", "MAIL_FROM": "SCORE QC Website <noreply@scoreqc.com>" },
   "observability": { "enabled": true }
 }

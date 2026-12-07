@@ -1,5 +1,6 @@
 // Content and template for /contact/ (Contact us). Used by build.js.
-// The enquiry form opens WhatsApp with the details filled in (the site has no server to send mail).
+// The enquiry form posts to the site's Cloudflare Worker (_worker/index.js, POST /api/enquiry), which saves it
+// for the staff page (/admin/enquiries/) and emails it to the office.
 
 const OFFICES = [
   { city: 'Trivandrum', tag: 'HEAD OFFICE & CAMPUS', addr: 'Nandanam Towers, Vanross Junction, Palayam, Thiruvananthapuram, Kerala',
@@ -52,7 +53,7 @@ module.exports = function contactPage({ head, nav, footer, esc, ICON, WA }) {
   <form class="ct-form" id="ct-form" data-rv novalidate>
     <div class="kick">[ ENQUIRY ]</div>
     <h2>Send us an enquiry</h2>
-    <p class="ct-note">Fill in your details and press send. WhatsApp opens with your message ready, so you just tap send.</p>
+    <p class="ct-note">Fill in your details and press send. Your enquiry goes straight to our counsellors by email.</p>
     <label>Full name<input name="name" required autocomplete="name"></label>
     <div class="ct-row">
       <label>Phone<input name="phone" type="tel" required autocomplete="tel"></label>
@@ -60,21 +61,36 @@ module.exports = function contactPage({ head, nav, footer, esc, ICON, WA }) {
     </div>
     <label>Interested in<select name="interest">${INTERESTS.map(i => `<option>${esc(i)}</option>`).join('')}</select></label>
     <label>Message<textarea name="message" rows="4" placeholder="Your background, the course you are looking at, preferred batch…"></textarea></label>
+    <input type="text" name="_honey" class="rg-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="ct-err" id="ct-err" role="alert"></p>
-    <button class="btn green full" type="submit">${ICON.wa} Send on WhatsApp</button>
-    <a class="ct-alt" id="ct-mail" href="mailto:info@scoreqc.com">or send by email instead →</a>
+    <button class="btn green full" type="submit" id="ct-btn">${mail} Send enquiry</button>
   </form>
+  <div class="ct-form rg-done" id="ct-done" hidden>
+    <div class="kick">[ ENQUIRY ]</div>
+    <h2>Enquiry sent.</h2>
+    <p>Thank you. A counsellor will get back to you within one working day. For a faster reply, you can also message us on WhatsApp.</p>
+    <a class="btn green" id="ct-wa" href="https://wa.me/${WA}" target="_blank" rel="noopener">${ICON.wa} Message on WhatsApp</a>
+  </div>
 
   <div class="ct-offices">${OFFICES.map(office).join('')}</div>
 </section>
 </main>
 <script>
 (function(){
-  var f=document.getElementById('ct-form'),err=document.getElementById('ct-err'),mail=document.getElementById('ct-mail');
-  function text(){var d=new FormData(f);return 'Hello SCORE QC, I would like to enquire.\\n\\nName: '+(d.get('name')||'')+'\\nPhone: '+(d.get('phone')||'')+(d.get('email')?'\\nEmail: '+d.get('email'):'')+'\\nInterested in: '+d.get('interest')+(d.get('message')?'\\n\\n'+d.get('message'):'');}
-  function ok(){var d=new FormData(f);if(!String(d.get('name')).trim()||!String(d.get('phone')).trim()){err.textContent='Please enter your name and phone number.';return false;}err.textContent='';return true;}
-  f.addEventListener('submit',function(e){e.preventDefault();if(!ok())return;window.open('https://wa.me/${WA}?text='+encodeURIComponent(text()),'_blank','noopener');});
-  mail.addEventListener('click',function(e){if(!ok()){e.preventDefault();return;}mail.href='mailto:info@scoreqc.com?subject='+encodeURIComponent('Enquiry from the website')+'&body='+encodeURIComponent(text());});
+  var f=document.getElementById('ct-form'),err=document.getElementById('ct-err'),btn=document.getElementById('ct-btn'),done=document.getElementById('ct-done'),label=btn.innerHTML;
+  function text(d){return 'Hello SCORE QC, I would like to enquire.\\n\\nName: '+d.name+'\\nPhone: '+d.phone+(d.email?'\\nEmail: '+d.email:'')+'\\nInterested in: '+d.interest+(d.message?'\\n\\n'+d.message:'');}
+  f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var d={};new FormData(f).forEach(function(v,k){d[k]=String(v).trim();});
+    if(!d.name||!d.phone){err.textContent='Please enter your name and phone number.';return;}
+    if(d.phone.replace(/\\D/g,'').length<10){err.textContent='Please enter a valid phone number.';f.elements.phone.focus();return;}
+    if(d.email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(d.email)){err.textContent='Please enter a valid email address.';f.elements.email.focus();return;}
+    err.textContent='';btn.disabled=true;btn.textContent='Sending…';
+    fetch('/api/enquiry',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(d)})
+      .then(function(r){return r.json().catch(function(){return {};}).then(function(j){if(!r.ok||!j.ok){var x=new Error('failed');x.msg=(r.status===422||r.status===429)&&j.message;throw x;}});})
+      .then(function(){document.getElementById('ct-wa').href='https://wa.me/${WA}?text='+encodeURIComponent(text(d));f.hidden=true;done.hidden=false;done.scrollIntoView({behavior:'smooth',block:'center'});})
+      .catch(function(x){if(x.msg)err.textContent=x.msg;else err.innerHTML='Sorry, your enquiry could not be sent. Please try again, or email <a href="mailto:info@scoreqc.com?subject='+encodeURIComponent('Enquiry from the website')+'&amp;body='+encodeURIComponent(text(d))+'">info@scoreqc.com</a>.';btn.disabled=false;btn.innerHTML=label;});
+  });
 })();
 </script>` + footer();
 };
